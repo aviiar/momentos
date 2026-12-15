@@ -187,7 +187,7 @@ function Intro({
           No es terapia ni reemplaza ayuda profesional.{" "}
           <strong>Tus mensajes se usan solo para responderte; no quedan guardados.</strong>
         </p>
-        <p className="credit">Una idea y obra de Nacho Saenz. Para Ichu.</p>
+        <p className="dedication">Una idea y obra de Nacho Saenz. Para Ichu.</p>
       </footer>
     </main>
   );
@@ -442,23 +442,40 @@ function Atmosphere() {
 
 /* ---------------- Manifiesto ---------------- */
 function ManifestoPanel({ onClose }: { onClose: () => void }) {
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      if (e.key === "Escape") onClose();
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
   return (
-    <div className="manifesto-panel" role="dialog" aria-label="Manifiesto">
-      <div className="manifesto-inner">
-        <p className="kicker">El porqué de todo esto</p>
-        {MANIFESTO.split("\n\n").map((para, i) => (
-          <p key={i} className="manifesto-para">
-            {para.split("\n").map((line, j) => (
-              <span key={j}>
-                {line}
-                <br />
-              </span>
-            ))}
-          </p>
-        ))}
-        <button className="opener" onClick={onClose}>
-          Cerrar
+    <div
+      className="manifesto-overlay"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Manifiesto"
+      onClick={onClose}
+    >
+      <div className="manifesto-modal" onClick={(e) => e.stopPropagation()}>
+        <button className="manifesto-close" onClick={onClose} aria-label="Cerrar">
+          ×
         </button>
+        <div className="manifesto-body">
+          <p className="kicker">El porqué de todo esto</p>
+          {MANIFESTO.split("\n\n").map((para, i) => (
+            <p key={i} className="manifesto-para">
+              {para.split("\n").map((line, j) => (
+                <span key={j}>
+                  {line}
+                  <br />
+                </span>
+              ))}
+            </p>
+          ))}
+          <p className="dedication">Una idea y obra de Nacho Saenz. Para Ichu.</p>
+        </div>
       </div>
     </div>
   );
