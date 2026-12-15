@@ -82,62 +82,41 @@ export default async function handler(req: Request): Promise<Response> {
   }
 
   const client = new Anthropic({ apiKey });
-  const encoder = new TextEncoder();
+  const headers = {
+    "Content-Type": "text/plain; charset=utf-8",
+    "Cache-Control": "no-store",
+  };
 
-  const stream = new ReadableStream({
-    async start(controller) {
-      let sentSomething = false;
-      try {
-        const run = client.messages.stream({
-          model: "claude-sonnet-5-5",
-          max_tokens: 2048,
-          thinking: { type: "between_tools" }, // conversación: sin pensar de más, más rápido
-          output_config: { effort: "low" },
-          system: SYSTEM,
-          messages,
-        });
+  // Sin streaming: la respuesta es corta y así la función cierra enseguida
+  // (evita FUNCTION_INVOCATION_TIMEOUT en el runtime Node de Vercel).
+  try {
+    const msg = await client.messages.create({
+      model: "claude-sonnet-5-5",
+      max_tokens: 1024,
+      thinking: { type: "between_tools" }, // conversación: sin pensar de más, más rápido
+      output_config: { effort: "low" },
+      system: SYSTEM,
+      messages,
+    });
 
-        for await (const event of run) {
-          if (
-            event.type === "content_block_delta" &&
-            event.delta.type === "text_delta" &&
-            event.delta.text
-          ) {
-            sentSomething = true;
-            controller.enqueue(encoder.encode(event.delta.text));
-          }
-        }
+    if (msg.stop_reason === "refusal") {
+      return new Response(
+        "Perdoname, con esto no te puedo acompañar bien. Si estás pasándola mal, hablarlo con alguien de confianza o con una línea de ayuda puede hacer una diferencia. En Argentina podés llamar al 135 (CABA/GBA) o al 0800-345-1435, todos los días.",
+        { headers }
+      );
+    }
 
-        const final = await run.finalMessage();
-        if (final.stop_reason === "refusal" && !sentSomething) {
-          controller.enqueue(
-            encoder.encode(
-              "Perdoname, con esto no te puedo acompañar bien. Si estás pasándola mal, hablarlo con alguien de confianza o con una línea de ayuda puede hacer una diferencia. En Argentina podés llamar al 135 (CABA/GBA) o al 0800-345-1435, todos los días."
-            )
-          );
-        } else if (!sentSomething) {
-          controller.enqueue(encoder.encode("Estoy acá. Contame un poco más."));
-        }
-      } catch (err) {
-        if (!sentSomething) {
-          controller.enqueue(
-            encoder.encode(
-              "Se me cortó algo de este lado. ¿Probás escribirlo de nuevo? Acá sigo."
-            )
-          );
-        }
-        console.error("chat error", err);
-      } finally {
-        controller.close();
-      }
-    },
-  });
+    const text = msg.content
+      .map((b) => (b.type === "text" ? b.text : ""))
+      .join("")
+      .trim();
 
-  return new Response(stream, {
-    headers: {
-      "Content-Type": "text/plain; charset=utf-8",
-      "Cache-Control": "no-store",
-      "X-Accel-Buffering": "no",
-    },
-  });
+    return new Response(text || "Estoy acá. Contame un poco más.", { headers });
+  } catch (err) {
+    console.error("chat error", err);
+    return new Response(
+      "Se me cortó algo de este lado. ¿Probás escribirlo de nuevo? Acá sigo.",
+      { headers }
+    );
+  }
 }
