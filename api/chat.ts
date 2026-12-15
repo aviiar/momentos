@@ -56,43 +56,58 @@ function sanitize(raw: unknown): Msg[] {
   return out.slice(-24);
 }
 
-export default async function handler(req: Request): Promise<Response> {
+// Tipos mínimos de la función Node de Vercel (sin dependencia extra).
+interface VercelReq {
+  method?: string;
+  body?: unknown;
+}
+interface VercelRes {
+  setHeader(name: string, value: string): void;
+  status(code: number): VercelRes;
+  send(body: string): void;
+}
+
+// Firma clásica de función Node de Vercel (req, res). El handler web
+// (Request -> Response) no se entregaba bien acá y la función quedaba
+// colgada hasta el límite (504). Con res.send() la respuesta se cierra sí o sí.
+export default async function handler(req: VercelReq, res: VercelRes) {
+  res.setHeader("Content-Type", "text/plain; charset=utf-8");
+  res.setHeader("Cache-Control", "no-store");
+
   if (req.method !== "POST") {
-    return new Response("Method not allowed", { status: 405 });
+    res.status(405).send("Method not allowed");
+    return;
   }
 
   const apiKey = process.env.ANTHROPIC_API_KEY;
   if (!apiKey) {
-    return new Response(
-      "Momentos todavía no está conectado. Falta configurar ANTHROPIC_API_KEY en Vercel.",
-      { status: 503 }
-    );
+    res
+      .status(503)
+      .send("Momentos todavía no está conectado. Falta configurar ANTHROPIC_API_KEY en Vercel.");
+    return;
   }
 
   let messages: Msg[];
   try {
-    const body = await req.json();
+    const body = typeof req.body === "string" ? JSON.parse(req.body) : req.body;
     messages = sanitize(body?.messages);
   } catch {
-    return new Response("Cuerpo inválido", { status: 400 });
+    res.status(400).send("Cuerpo inválido");
+    return;
   }
 
   // La API exige que el primer mensaje sea del usuario.
   while (messages.length && messages[0].role !== "user") messages.shift();
   if (!messages.length) {
-    return new Response("Contame qué te pasa.", { status: 400 });
+    res.status(400).send("Contame qué te pasa.");
+    return;
   }
 
-  // timeout corto + sin reintentos: si la API se cuelga, cae en el catch
-  // antes de que Vercel mate la función (y así vemos el error real).
+  // timeout + sin reintentos: si la API se cuelga, cae en el catch
+  // antes de que Vercel mate la función.
   const client = new Anthropic({ apiKey, timeout: 25000, maxRetries: 0 });
-  const headers = {
-    "Content-Type": "text/plain; charset=utf-8",
-    "Cache-Control": "no-store",
-  };
 
-  // Sin streaming: la respuesta es corta y así la función cierra enseguida
-  // (evita FUNCTION_INVOCATION_TIMEOUT en el runtime Node de Vercel).
+  // Sin streaming: la respuesta es corta; se pide completa y se cierra.
   try {
     const msg = await client.messages.create({
       model: "claude-sonnet-5-5",
@@ -104,10 +119,12 @@ export default async function handler(req: Request): Promise<Response> {
     });
 
     if (msg.stop_reason === "refusal") {
-      return new Response(
-        "Perdoname, con esto no te puedo acompañar bien. Si estás pasándola mal, hablarlo con alguien de confianza o con una línea de ayuda puede hacer una diferencia. En Argentina podés llamar al 135 (CABA/GBA) o al 0800-345-1435, todos los días.",
-        { headers }
-      );
+      res
+        .status(200)
+        .send(
+          "Perdoname, con esto no te puedo acompañar bien. Si estás pasándola mal, hablarlo con alguien de confianza o con una línea de ayuda puede hacer una diferencia. En Argentina podés llamar al 135 (CABA/GBA) o al 0800-345-1435, todos los días."
+        );
+      return;
     }
 
     const text = msg.content
@@ -115,16 +132,15 @@ export default async function handler(req: Request): Promise<Response> {
       .join("")
       .trim();
 
-    return new Response(text || "Estoy acá. Contame un poco más.", { headers });
+    res.status(200).send(text || "Estoy acá. Contame un poco más.");
   } catch (err) {
     console.error("chat error", err);
     // TEMPORAL (debug): exponer el error real para diagnosticar.
-    const detail =
-      err instanceof Error ? `${err.name}: ${err.message}` : String(err);
+    const detail = err instanceof Error ? `${err.name}: ${err.message}` : String(err);
     const status =
       err && typeof err === "object" && "status" in err
         ? (err as { status?: number }).status
         : undefined;
-    return new Response(`DEBUG ${status ?? ""} ${detail}`.trim(), { headers });
+    res.status(200).send(`DEBUG ${status ?? ""} ${detail}`.trim());
   }
 }
