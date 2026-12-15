@@ -137,8 +137,11 @@ export default async function handler(req: VercelReq, res: VercelRes) {
     res.status(200).send(text || "Estoy acá. Contame un poco más.");
   } catch (err) {
     console.error("chat error", err);
-    res
-      .status(200)
-      .send("Se me cortó algo de este lado. ¿Probás escribirlo de nuevo? Acá sigo.");
+    const detail = err instanceof Error ? `${err.name}: ${err.message}` : String(err);
+    const status =
+      err && typeof err === "object" && "status" in err
+        ? (err as { status?: number }).status
+        : undefined;
+    res.status(200).send(`DEBUG ${status ?? ""} ${detail}`.trim());
   }
 }
