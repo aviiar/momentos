@@ -79,10 +79,11 @@ export default async function handler(req: VercelReq, res: VercelRes) {
     return;
   }
 
-  // Limpiamos espacios/saltos de línea: al pegar la key en Vercel suele
-  // colarse un \n y eso rompe el header Authorization. La key no lleva
-  // espacios, así que sacar todo el whitespace es seguro.
-  const apiKey = process.env.ANTHROPIC_API_KEY?.replace(/\s+/g, "");
+  // La key de Anthropic es ASCII imprimible sin espacios (sk-ant-...).
+  // Al pegarla en Vercel se cuela un salto de línea u otro carácter
+  // invisible que rompe el header Authorization, así que dejamos SOLO
+  // caracteres ASCII visibles (0x21–0x7e): bulletproof.
+  const apiKey = (process.env.ANTHROPIC_API_KEY ?? "").replace(/[^\x21-\x7e]/g, "");
   if (!apiKey) {
     res
       .status(503)
@@ -142,6 +143,6 @@ export default async function handler(req: VercelReq, res: VercelRes) {
       err && typeof err === "object" && "status" in err
         ? (err as { status?: number }).status
         : undefined;
-    res.status(200).send(`DEBUG ${status ?? ""} ${detail}`.trim());
+    res.status(200).send(`DEBUG v3 len=${apiKey.length} ${status ?? ""} ${detail}`.trim());
   }
 }
