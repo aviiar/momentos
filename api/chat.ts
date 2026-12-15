@@ -79,7 +79,10 @@ export default async function handler(req: VercelReq, res: VercelRes) {
     return;
   }
 
-  const apiKey = process.env.ANTHROPIC_API_KEY;
+  // Limpiamos espacios/saltos de línea: al pegar la key en Vercel suele
+  // colarse un \n y eso rompe el header Authorization. La key no lleva
+  // espacios, así que sacar todo el whitespace es seguro.
+  const apiKey = process.env.ANTHROPIC_API_KEY?.replace(/\s+/g, "");
   if (!apiKey) {
     res
       .status(503)
@@ -134,11 +137,8 @@ export default async function handler(req: VercelReq, res: VercelRes) {
     res.status(200).send(text || "Estoy acá. Contame un poco más.");
   } catch (err) {
     console.error("chat error", err);
-    const detail = err instanceof Error ? `${err.name}: ${err.message}` : String(err);
-    const status =
-      err && typeof err === "object" && "status" in err
-        ? (err as { status?: number }).status
-        : undefined;
-    res.status(200).send(`DEBUG ${status ?? ""} ${detail}`.trim());
+    res
+      .status(200)
+      .send("Se me cortó algo de este lado. ¿Probás escribirlo de nuevo? Acá sigo.");
   }
 }
