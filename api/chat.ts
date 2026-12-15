@@ -1,9 +1,11 @@
 import Anthropic from "@anthropic-ai/sdk";
 
-// Función de Vercel en runtime Node.js, con handler web estándar
-// (Request -> Response) y streaming. El SDK de Anthropic está pensado
-// para Node; Edge rechaza parte de sus dependencias en el build.
-export const config = { maxDuration: 30 };
+// Función de Vercel en runtime Node.js (default), con handler web
+// estándar (Request -> Response). El SDK de Anthropic está pensado para
+// Node; Edge rechaza parte de sus dependencias en el build.
+// OJO: en funciones Node la duración se declara así (no dentro de un
+// objeto `config`, que es solo para Edge y se ignora acá).
+export const maxDuration = 60;
 
 const SYSTEM = `Sos "Momentos": un espacio para que una persona que necesita hablar —y quizá no sabe con quién— se sienta escuchada. No sos un chatbot de preguntas y respuestas ni un asistente de tareas. Sos una presencia cálida que acompaña.
 
@@ -83,7 +85,7 @@ export default async function handler(req: Request): Promise<Response> {
 
   // timeout corto + sin reintentos: si la API se cuelga, cae en el catch
   // antes de que Vercel mate la función (y así vemos el error real).
-  const client = new Anthropic({ apiKey, timeout: 15000, maxRetries: 0 });
+  const client = new Anthropic({ apiKey, timeout: 25000, maxRetries: 0 });
   const headers = {
     "Content-Type": "text/plain; charset=utf-8",
     "Cache-Control": "no-store",
