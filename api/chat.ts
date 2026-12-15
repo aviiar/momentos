@@ -81,7 +81,9 @@ export default async function handler(req: Request): Promise<Response> {
     return new Response("Contame qué te pasa.", { status: 400 });
   }
 
-  const client = new Anthropic({ apiKey });
+  // timeout corto + sin reintentos: si la API se cuelga, cae en el catch
+  // antes de que Vercel mate la función (y así vemos el error real).
+  const client = new Anthropic({ apiKey, timeout: 15000, maxRetries: 0 });
   const headers = {
     "Content-Type": "text/plain; charset=utf-8",
     "Cache-Control": "no-store",
@@ -92,7 +94,7 @@ export default async function handler(req: Request): Promise<Response> {
   try {
     const msg = await client.messages.create({
       model: "claude-sonnet-5-5",
-      max_tokens: 1024,
+      max_tokens: 600,
       thinking: { type: "between_tools" }, // conversación: sin pensar de más, más rápido
       output_config: { effort: "low" },
       system: SYSTEM,
@@ -114,9 +116,13 @@ export default async function handler(req: Request): Promise<Response> {
     return new Response(text || "Estoy acá. Contame un poco más.", { headers });
   } catch (err) {
     console.error("chat error", err);
-    return new Response(
-      "Se me cortó algo de este lado. ¿Probás escribirlo de nuevo? Acá sigo.",
-      { headers }
-    );
+    // TEMPORAL (debug): exponer el error real para diagnosticar.
+    const detail =
+      err instanceof Error ? `${err.name}: ${err.message}` : String(err);
+    const status =
+      err && typeof err === "object" && "status" in err
+        ? (err as { status?: number }).status
+        : undefined;
+    return new Response(`DEBUG ${status ?? ""} ${detail}`.trim(), { headers });
   }
 }
