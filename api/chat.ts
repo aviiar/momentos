@@ -1,7 +1,9 @@
 import Anthropic from "@anthropic-ai/sdk";
 
-// Corre en el Edge Runtime de Vercel (streaming nativo, baja latencia).
-export const config = { runtime: "edge" };
+// Función de Vercel en runtime Node.js, con handler web estándar
+// (Request -> Response) y streaming. El SDK de Anthropic está pensado
+// para Node; Edge rechaza parte de sus dependencias en el build.
+export const config = { maxDuration: 30 };
 
 const SYSTEM = `Sos "Momentos": un espacio para que una persona que necesita hablar —y quizá no sabe con quién— se sienta escuchada. No sos un chatbot de preguntas y respuestas ni un asistente de tareas. Sos una presencia cálida que acompaña.
 
