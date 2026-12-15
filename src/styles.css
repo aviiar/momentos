@@ -262,6 +262,7 @@ body {
   max-width: 560px;
   margin-bottom: 18px;
 }
+.note strong { font-weight: 600; color: var(--ink-soft); }
 .credit {
   font-family: var(--serif);
   font-weight: 300;

@@ -184,8 +184,8 @@ function Intro({
 
       <footer className="intro-foot">
         <p className="note">
-          No es terapia ni reemplaza ayuda profesional. Tus mensajes se usan solo para responderte;
-          no quedan guardados.
+          No es terapia ni reemplaza ayuda profesional.{" "}
+          <strong>Tus mensajes se usan solo para responderte; no quedan guardados.</strong>
         </p>
         <p className="credit">Una idea y obra de Nacho Saenz. Para Ichu.</p>
       </footer>
