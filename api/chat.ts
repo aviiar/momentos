@@ -103,15 +103,14 @@ export default async function handler(req: VercelReq, res: VercelRes) {
     return;
   }
 
-  // timeout + sin reintentos: si la API se cuelga, cae en el catch
-  // antes de que Vercel mate la función.
-  const client = new Anthropic({ apiKey, timeout: 25000, maxRetries: 0 });
+  // timeout acotado (< maxDuration) y un reintento por si hay un 529/500 transitorio.
+  const client = new Anthropic({ apiKey, timeout: 25000, maxRetries: 1 });
 
   // Sin streaming: la respuesta es corta; se pide completa y se cierra.
   try {
     const msg = await client.messages.create({
       model: "claude-sonnet-5-5",
-      max_tokens: 600,
+      max_tokens: 768,
       thinking: { type: "between_tools" }, // conversación: sin pensar de más, más rápido
       output_config: { effort: "low" },
       system: SYSTEM,
@@ -135,12 +134,8 @@ export default async function handler(req: VercelReq, res: VercelRes) {
     res.status(200).send(text || "Estoy acá. Contame un poco más.");
   } catch (err) {
     console.error("chat error", err);
-    // TEMPORAL (debug): exponer el error real para diagnosticar.
-    const detail = err instanceof Error ? `${err.name}: ${err.message}` : String(err);
-    const status =
-      err && typeof err === "object" && "status" in err
-        ? (err as { status?: number }).status
-        : undefined;
-    res.status(200).send(`DEBUG ${status ?? ""} ${detail}`.trim());
+    res
+      .status(200)
+      .send("Se me cortó algo de este lado. ¿Probás escribirlo de nuevo? Acá sigo.");
   }
 }
